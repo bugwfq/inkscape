@@ -14,7 +14,7 @@
 #include <2geom/forward.h>
 #include <cairomm/pattern.h>
 
-#include "object/sp-gradient-spread.h"
+#include "object/sp-paint-server-data.h"
 
 #include "colors/forward.h"
 
@@ -69,6 +69,7 @@ class MeshGradientPattern : public Pattern
 {
 public:
     MeshGradientPattern(std::shared_ptr<Colors::Space::AnySpace> const &space);
+    ~MeshGradientPattern();
 
     void beginPatch();
     void endPatch();

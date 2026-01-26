@@ -1,36 +1,34 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-#ifndef INKSCAPE_DISPLAY_DRAWING_PAINT_SERVER_H
-#define INKSCAPE_DISPLAY_DRAWING_PAINT_SERVER_H
 /**
  * @file
  * Representation of paint servers used when rendering.
  */
 /*
  * Author: PBS <pbs3141@gmail.com>
- * Copyright (C) 2022 Authors
+ * Copyright (C) 2022-2026 Authors
  * Released under GNU GPL v2+, read the file 'COPYING' for more information.
  */
 
+#ifndef INKSCAPE_RENDERER_DRAWING_PAINT_SERVER_H
+#define INKSCAPE_RENDERER_DRAWING_PAINT_SERVER_H
+
 #include <array>
 #include <vector>
-#include <cairo.h>
 #include <2geom/rect.h>
 #include <2geom/affine.h>
-#include "object/sp-gradient-spread.h"
-#include "object/sp-gradient-units.h"
-#include "object/sp-gradient-vector.h"
 
-class SPGradient;
+#include "colors/forward.h"
+#include "object/sp-paint-server-data.h"
 
-namespace Inkscape {
-namespace Colors {
-class Color;
-}
+namespace Inkscape::Renderer {
+
+class Context;
+class Pattern;
 
 /**
  * A DrawingPaintServer is a lightweight copy of the resources needed to paint using a paint server.
  *
- * It is built by an SPPaintServer, stored in the DrawingItem tree, and used when rendering.
+ * It is built by create_drawing_paintserver, stored in the DrawingItem tree, and used when rendering.
  *
  * The pattern information is stored in a rendering-backend agnostic way, and the object remains
  * valid even after the original SPPaintServer is modified or destroyed.
@@ -41,12 +39,12 @@ public:
     virtual ~DrawingPaintServer() = 0;
 
     /// Produce a pattern that can be used for painting with Cairo.
-    virtual cairo_pattern_t *create_pattern(cairo_t *ct, Geom::OptRect const &bbox, double opacity) const = 0;
+    virtual std::shared_ptr<Pattern> create_pattern(Context *, Geom::OptRect const &bbox, double opacity) const = 0;
 
     /// Return whether this paint server could benefit from dithering.
     virtual bool ditherable() const { return false; }
 
-    /// Return whether create_pattern() uses its cairo_t argument. Such pattern cannot be cached, but recreated each time.
+    /// Return whether create_pattern() uses its DrawingContext argument. Such pattern cannot be cached, but recreated each time.
     /// Fixme: The only reson this exists is to work around https://gitlab.freedesktop.org/cairo/cairo/-/issues/146.
     virtual bool uses_cairo_ctx() const { return false; }
 };
@@ -60,7 +58,7 @@ class DrawingSolidColor final
 {
 public:
     DrawingSolidColor(Colors::Color color);
-    cairo_pattern_t *create_pattern(cairo_t *, Geom::OptRect const &, double opacity) const override;
+    std::shared_ptr<Pattern> create_pattern(Context *, Geom::OptRect const &, double opacity) const override;
 
 private:
     Colors::Color color;
@@ -80,9 +78,6 @@ protected:
 
     bool ditherable() const override { return true; }
 
-    /// Perform some common initialization steps on the given Cairo pattern.
-    void common_setup(cairo_pattern_t *pat, Geom::OptRect const &bbox, double opacity) const;
-
     SPGradientSpread spread;
     SPGradientUnits units;
     Geom::Affine transform;
@@ -96,15 +91,15 @@ class DrawingLinearGradient final
 {
 public:
     DrawingLinearGradient(SPGradientSpread spread, SPGradientUnits units, Geom::Affine const &transform,
-                          float x1, float y1, float x2, float y2, std::vector<SPGradientStop> stops)
+                          SPGradientVector const *vector)
         : DrawingGradient(spread, units, transform)
-        , x1(x1)
-        , y1(y1)
-        , x2(x2)
-        , y2(y2)
-        , stops(std::move(stops)) {}
+        , x1(vector && vector->geom.size() == 4 ? vector->geom[0] : 0.0)
+        , y1(vector && vector->geom.size() == 4 ? vector->geom[1] : 0.0)
+        , x2(vector && vector->geom.size() == 4 ? vector->geom[2] : 1.0)
+        , y2(vector && vector->geom.size() == 4 ? vector->geom[3] : 1.0)
+        , stops(vector ? vector->stops : std::vector<SPGradientStop>()) {}
 
-    cairo_pattern_t *create_pattern(cairo_t*, Geom::OptRect const &bbox, double opacity) const override;
+    std::shared_ptr<Pattern> create_pattern(Context *, Geom::OptRect const &bbox, double opacity) const override;
 
 private:
     float x1, y1, x2, y2;
@@ -119,22 +114,22 @@ class DrawingRadialGradient final
 {
 public:
     DrawingRadialGradient(SPGradientSpread spread, SPGradientUnits units, Geom::Affine const &transform,
-                          float fx, float fy, float cx, float cy, float r, float fr, std::vector<SPGradientStop> stops)
+                          SPGradientVector const *vector)
         : DrawingGradient(spread, units, transform)
-        , fx(fx)
-        , fy(fy)
-        , cx(cx)
-        , cy(cy)
-        , r(r)
-        , fr(fr)
-        , stops(std::move(stops)) {}
+        , cx(vector->geom[0])
+        , cy(vector->geom[1])
+        , r(vector->geom[2])
+        , fx(vector->geom[3])
+        , fy(vector->geom[4])
+        , fr(vector->geom[5])
+        , stops(vector->stops) {}
 
-    cairo_pattern_t *create_pattern(cairo_t *ct, Geom::OptRect const &bbox, double opacity) const override;
+    std::shared_ptr<Pattern> create_pattern(Context *ct, Geom::OptRect const &bbox, double opacity) const override;
 
     bool uses_cairo_ctx() const override { return true; }
 
 private:
-    float fx, fy, cx, cy, r, fr;
+    float cx, cy, r, fx, fy, fr;
     std::vector<SPGradientStop> stops;
 };
 
@@ -145,33 +140,43 @@ class DrawingMeshGradient final
     : public DrawingGradient
 {
 public:
-    struct PatchData
-    {
-        Geom::Point points[4][4];
-        char pathtype[4];
-        bool tensorIsSet[4];
-        Geom::Point tensorpoints[4];
-        std::optional<Colors::Color> color[4];
-    };
-
     DrawingMeshGradient(SPGradientSpread spread, SPGradientUnits units, Geom::Affine const &transform,
-                        int rows, int cols, std::vector<std::vector<PatchData>> patchdata)
+                        SPGradientMesh const *mesh)
         : DrawingGradient(spread, units, transform)
-        , rows(rows)
-        , cols(cols)
-        , patchdata(std::move(patchdata)) {}
+        , rows(mesh->rows)
+        , cols(mesh->cols)
+        , patchdata(mesh->patches) {}
 
-    cairo_pattern_t *create_pattern(cairo_t*, Geom::OptRect const &bbox, double opacity) const override;
+    std::shared_ptr<Pattern> create_pattern(Context*, Geom::OptRect const &bbox, double opacity) const override;
 
 private:
     int rows;
     int cols;
-    std::vector<std::vector<PatchData>> patchdata;
+    std::vector<std::vector<SPGradientPatch>> patchdata;
 };
 
-} // namespace Inkscape
+template <typename PaintSource>
+std::unique_ptr<DrawingPaintServer> create_drawing_paintserver(PaintSource *ps)
+{
+    if (!ps || !ps->isValid()) {
+        return {};
+    }
+    switch (ps->getPaintType()) {
+        case PaintServerType::SOLID_COLOR:
+            return std::make_unique<DrawingSolidColor>(ps->getSolidColor());
+        case PaintServerType::LINEAR_GRADIENT:
+            return std::make_unique<DrawingLinearGradient>(ps->getSpread(), ps->getUnits(), ps->getGradientTransform(), ps->getGradientVector());
+        case PaintServerType::RADIAL_GRADIENT:
+            return std::make_unique<DrawingRadialGradient>(ps->getSpread(), ps->getUnits(), ps->getGradientTransform(), ps->getGradientVector());
+        case PaintServerType::MESH_GRADIENT:
+            return std::make_unique<DrawingMeshGradient>(ps->getSpread(), ps->getUnits(), ps->getGradientTransform(), ps->getGradientMesh());
+    }
+    return {}; 
+}
 
-#endif // INKSCAPE_DISPLAY_DRAWING_PAINT_SERVER_H
+} // namespace Inkscape::Renderer
+
+#endif // INKSCAPE_RENDERER_DRAWING_PAINT_SERVER_H
 /*
   Local Variables:
   mode:c++

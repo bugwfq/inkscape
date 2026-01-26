@@ -138,9 +138,19 @@ MeshGradientPattern::MeshGradientPattern(std::shared_ptr<Colors::Space::AnySpace
     : Pattern(space)
 {
     for (unsigned i = 0; i < space->getComponentCount(); i += 3) {
-        // C++ API is unavailable in cairomm 1.16
+        // UPSTREAM BUG: C++ API is unavailable in cairomm 1.16
         _pts.emplace_back(new Cairo::Pattern(cairo_pattern_create_mesh()));
     }
+}
+
+MeshGradientPattern::~MeshGradientPattern()
+{
+#if CAIROMM_VERSION <= CAIRO_VERSION_ENCODE(1, 16, 0)
+    // UPSTREAM BUG: cairo_pattern_create_mesh pattern isn't destroyed by cairomm (leak)
+    for (auto &pt : _pts) {
+        cairo_pattern_destroy(pt->cobj());
+    }
+#endif
 }
 
 void MeshGradientPattern::beginPatch()
