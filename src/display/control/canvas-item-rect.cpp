@@ -100,7 +100,7 @@ void CanvasItemRect::_update(bool)
 
     // Room for stroke and outline. Not doing the extra adjustment of 2 units
     // leads to artifacts.
-    _bounds->expandBy(get_effective_outline() / 2 + 2);
+    _bounds->expandBy(get_effective_outline() + 2);
 
     // Queue redraw of new area
     request_redraw();
@@ -116,12 +116,46 @@ void CanvasItemRect::_render(Inkscape::CanvasItemBuffer &buf) const
     bool const axis_aligned = (Geom::are_near(aff[1], 0) && Geom::are_near(aff[2], 0))
                            || (Geom::are_near(aff[0], 0) && Geom::are_near(aff[3], 0));
 
+    auto total_thickness = get_effective_outline();
+
     // If we are and the effective outline is of odd width then snap the rectangle to the pixel grid.
+    Geom::Point corners[4];
+    double scale = affine().descrim();
     auto rect = _rect;
+    Geom::Point expansion_dir(1 / scale, 1 / scale);
+    expansion_dir *= aff.withoutTranslation();
+    if (!axis_aligned &&
+        (_pixel_alignment == RectLineAlignment::Outside || _pixel_alignment == RectLineAlignment::Inside)) {
+        auto shift = total_thickness * 0.5 / scale;
+        rect.expandBy(_pixel_alignment == RectLineAlignment::Inside ? -shift : shift);
+    }
+    for (int i = 0; i < 4; i++) {
+        corners[i] = rect.corner(i) * aff;
+    }
+
     if (axis_aligned) {
-        auto is_odd = static_cast<int>(std::round(get_effective_outline())) & 1;
-        auto shift = is_odd ? Geom::Point(0.5, 0.5) : Geom::Point();
-        rect = (floor(_rect * aff) + shift) * aff.inverse();
+        auto pixel_thickness = std::round(total_thickness * buf.device_scale);
+        total_thickness = pixel_thickness / buf.device_scale;
+        Geom::Point unaligned_corner0 = corners[0];
+        Geom::Rect transformed_rect = Geom::Rect(corners[0], corners[2]);
+        auto pixel_aligned = pixel_align(transformed_rect, _pixel_alignment, pixel_thickness, buf.device_scale);
+
+        double min_dist = transformed_rect.width() + transformed_rect.height();
+        min_dist *= min_dist;
+        int closest_corner = 0;
+        for (int i = 0; i < 4; i++) {
+            corners[i] = pixel_aligned.corner(i);
+            auto dist2 = (corners[i] - unaligned_corner0).lengthSq();
+            if (dist2 < min_dist) {
+                closest_corner = i;
+                min_dist = dist2;
+            }
+        }
+        std::rotate(std::begin(corners), &corners[closest_corner], std::end(corners));
+        // transform snapped corners back to original coordinates to ensure that shadow doesn't leak inside the frame
+        auto inverse_transform = aff.inverse();
+        Geom::Point original_corners[] = {corners[0] * inverse_transform, corners[2] * inverse_transform};
+        rect = Geom::Rect(original_corners[0], original_corners[1]);
     }
 
     buf.cr->save();
@@ -152,13 +186,12 @@ void CanvasItemRect::_render(Inkscape::CanvasItemBuffer &buf) const
     // Get the points we need transformed into window coordinates.
     buf.cr->begin_new_path();
     for (int i = 0; i < 4; ++i) {
-        auto pt = rect.corner(i) * aff;
-        buf.cr->line_to(pt.x(), pt.y());
+        buf.cr->line_to(corners[i].x(), corners[i].y());
     }
     buf.cr->close_path();
 
     // Draw border.
-    static std::valarray<double> dashes = {4.0, 4.0};
+    static std::valarray<double> const dashes = {4.0, 4.0};
     if (_dashed) {
         buf.cr->set_dash(dashes, -0.5);
     }
@@ -179,6 +212,26 @@ void CanvasItemRect::_render(Inkscape::CanvasItemBuffer &buf) const
         buf.cr->stroke_preserve();
     }
 
+    // Highlight the border by drawing it in _shadow_color.
+    if (_shadow_width == 1 && _dashed) {
+        buf.cr->set_dash(dashes, 3.5); // Dash offset by dash length.
+        ink_cairo_set_source_color(buf.cr, Colors::Color(_shadow_color));
+        buf.cr->stroke_preserve();
+    }
+
+    if (_shift_infill && axis_aligned) {
+        // Shift infill region so that it is inside the outline and can't be seen behind semitransparent stroke.
+        // Not shifting while rotated as that tends to create ugly gap which looks worse than infill tinting
+        // semi transparent stroke.
+        auto shift = expansion_dir * total_thickness * 0.5;
+        buf.cr->begin_new_path();
+        for (int i = 0; i < 4; i++) {
+            corners[i] += shift;
+            buf.cr->line_to(corners[i].x(), corners[i].y());
+            shift = shift.cw();
+        }
+    }
+
     // Draw fill pattern
     if (_fill_pattern && !buf.outline_pass) {
         buf.cr->set_source(_fill_pattern);
@@ -189,13 +242,6 @@ void CanvasItemRect::_render(Inkscape::CanvasItemBuffer &buf) const
     if (SP_RGBA32_A_U(_fill) > 0 && !buf.outline_pass) {
         ink_cairo_set_source_color(buf.cr, Colors::Color(_fill));
         buf.cr->fill_preserve();
-    }
-
-    // Highlight the border by drawing it in _shadow_color.
-    if (_shadow_width == 1 && _dashed) {
-        buf.cr->set_dash(dashes, 3.5); // Dash offset by dash length.
-        ink_cairo_set_source_color(buf.cr, Colors::Color(_shadow_color));
-        buf.cr->stroke_preserve();
     }
 
     buf.cr->begin_new_path(); // Clear path or get weird artifacts.
@@ -260,6 +306,28 @@ void CanvasItemRect::set_shadow(uint32_t color, int width)
     });
 }
 
+void CanvasItemRect::set_pixel_alignment(RectLineAlignment alignment)
+{
+    defer([=, this] {
+        if (_pixel_alignment == alignment) {
+            return;
+        }
+        _pixel_alignment = alignment;
+        request_redraw();
+    });
+}
+
+void CanvasItemRect::set_infill_shift(bool shift)
+{
+    defer([=, this] {
+        if (_shift_infill == shift) {
+            return;
+        }
+        _shift_infill = shift;
+        request_redraw();
+    });
+}
+
 double CanvasItemRect::get_shadow_size() const
 {
     // gradient drop shadow needs much more room than solid one, so inflating the size;
@@ -280,6 +348,7 @@ double CanvasItemRect::get_shadow_size() const
     // more slowly at small zoom levels (so it's still perceptible) and grow more slowly at high mag (where it doesn't matter, b/c it's typically off-screen)
     return size / (scale > 0 ? sqrt(scale) : 1);
 }
+
 } // namespace Inkscape
 
 /*

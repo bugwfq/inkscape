@@ -29,6 +29,7 @@ void CanvasPage::add(Geom::Rect size, CanvasItemGroup *background_group, CanvasI
     if (auto item = new CanvasItemRect(border_group, size)) {
         item->set_name("foreground");
         item->set_is_page(true);
+        item->set_pixel_alignment(RectLineAlignment::Outside);
         canvas_items.emplace_back(item);
     }
 
@@ -39,6 +40,8 @@ void CanvasPage::add(Geom::Rect size, CanvasItemGroup *background_group, CanvasI
         item->set_dashed(false);
         item->set_inverted(false);
         item->set_stroke(0x00000000);
+        item->set_pixel_alignment(RectLineAlignment::Outside);
+        item->set_infill_shift(true);
         canvas_items.emplace_back(item);
     }
 
@@ -144,7 +147,7 @@ void CanvasPage::update(Geom::Rect size, Geom::OptRect margin, Geom::OptRect ble
                 }
                 continue;
             }
-
+            // background or foreground, other cases handled above
             rect->set_rect(size);
 
             bool is_foreground = (rect->get_name() == "foreground");
