@@ -249,7 +249,6 @@ CanvasItemGuideHandle::CanvasItemGuideHandle(CanvasItemGroup *group,
     : CanvasItemCtrl(group, CANVAS_ITEM_CTRL_TYPE_GUIDE_HANDLE, pos)
     , _my_line(line) // Save a pointer to our guide line
 {
-    set_shape(CANVAS_ITEM_CTRL_SHAPE_CIRCLE);
 }
 
 /**
