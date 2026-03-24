@@ -43,6 +43,7 @@ CanvasItemGuideLine::CanvasItemGuideLine(CanvasItemGroup *group, Glib::ustring l
     _origin_ctrl->set_name("CanvasItemGuideLine:Ctrl:" + _label);
     _origin_ctrl->set_size_default();
     _origin_ctrl->set_pickable(true); // The handle will also react to dragging
+    _origin_ctrl->set_preferred_size_parity(1);
     set_locked(false); // Init _origin_ctrl shape and stroke.
 }
 

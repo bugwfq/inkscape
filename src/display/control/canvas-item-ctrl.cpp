@@ -332,6 +332,17 @@ void CanvasItemCtrl::set_normal(bool selected)
     });
 }
 
+void CanvasItemCtrl::set_preferred_size_parity(int value)
+{
+    defer([=, this] {
+        if (_size_parity == value) {
+            return;
+        }
+        _size_parity = value;
+        request_redraw();
+    });
+}
+
 void CanvasItemCtrl::set_angle(double angle)
 {
     defer([=, this] {
@@ -561,7 +572,12 @@ void CanvasItemCtrl::build_cache(int device_scale) const
     // fixed-size outline
     auto outline_width = pixel_fit(style.outline_width());
     // handle size
-    auto size = std::floor(width * device_scale) / device_scale;
+    auto size = width; // final rounding and pixel alignment done by renderer based on shape other parameters
+
+    auto preferred_parity = -1;
+    if (_size_parity >= 0 && size >= _size_parity) {
+        preferred_parity = (_size_parity * device_scale) & 1;
+    }
 
     _cache = Handles::draw({
         .shape = _shape_set ? _shape : style.shape(),
@@ -570,10 +586,10 @@ void CanvasItemCtrl::build_cache(int device_scale) const
         .outline = style.getOutline(),
         .stroke_width = stroke_width,
         .outline_width = outline_width,
-        .width = (int)std::lround((2 * outline_width + stroke_width + size) * device_scale),
         .size = size,
         .angle = _angle,
-        .device_scale = device_scale
+        .device_scale = device_scale,
+        .size_parity = preferred_parity
     });
 }
 
