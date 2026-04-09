@@ -10,13 +10,14 @@
 
 #include "OpenTypeUtil.h"
 
+
 //#define DEBUG_OPENTYPEUTIL
 #ifdef DEBUG_OPENTYPEUTIL
-#include <iostream>  // For debugging
 #include <filesystem>
 #include <fstream>
 #endif
 
+#include <iostream> // errors
 #include <memory>
 #include <unordered_map>
 
@@ -393,8 +394,8 @@ void readOpenTypeFvarNamed(const FT_Face ft_face,
         FT_Get_MM_Var( ft_face, &mmvar) == 0   &&    // We found the data
         FT_Get_Multi_Master( ft_face, &mmtype) !=0) {  // It's not an Adobe MM font
 
-        std::cout << "  Multiple Masters: variables: " << mmvar->num_axis
-                  << "  named styles: " << mmvar->num_namedstyles << std::endl;
+    //    std::cout << "  Multiple Masters: variables: " << mmvar->num_axis
+    //              << "  named styles: " << mmvar->num_namedstyles << std::endl;
 
     //     const FT_UInt numNames = FT_Get_Sfnt_Name_Count(ft_face);
     //     std::cout << "  number of names: " << numNames << std::endl;
@@ -587,17 +588,20 @@ void readOpenTypePNG(hb_font_t* hb_font,
         glyph_to_unicode_map[hb_map_get(hb_unicode_to_glyph_map, current_unicode)] = current_unicode; 
     }
 
+#ifdef DEBUG_OPENTYPEUTIL
     std::cout << "readOpenTypePNG: glyph count: " << glyph_count << std::endl;
+#endif
 
     for (unsigned int i = 0; i < glyph_count; ++i) {
         hb_blob_t* png_data = hb_ot_color_glyph_reference_png(hb_font, i);
 
 //        hb_codepoint_t unicode = hb_map_get(hb_glyph_map, i);
+#ifdef DEBUG_OPENTYPEUTIL
         auto unicode = glyph_to_unicode_map[i];
         if (i < 20) {
             std::cout << " glyph: " << i << " unicode: " << unicode << std::endl;
         }
-
+#endif
 
         unsigned int length = 0;
         auto data = hb_blob_get_data(png_data, &length);
@@ -619,7 +623,6 @@ void readOpenTypePNG(hb_font_t* hb_font,
             png_stream << data[j];
         }
         png_stream.close();
-#endif
 
         GdkPixbufLoader *loader = gdk_pixbuf_loader_new();
         if (gdk_pixbuf_loader_write(loader, (guchar*)data, length, nullptr)) {
@@ -627,6 +630,7 @@ void readOpenTypePNG(hb_font_t* hb_font,
             GdkPixbuf *pixbuf = gdk_pixbuf_loader_get_pixbuf(loader);
         }
         g_object_unref(loader);
+#endif
 
         // auto loader2 = Gdk::PixbufLoader::create();
         // try {
