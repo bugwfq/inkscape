@@ -731,14 +731,14 @@ void GLGraphics::paint_widget(Fragment const &view, PaintArgs const &a, Cairo::R
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
         // Shadows
-        if (SP_RGBA32_A_U(border) != 0) {
+        if (SP_RGBA32_A_U(shadow_color) != 0) {
             auto dir = (Geom::Point(1.0, a.yaxisdir) * view.affine * Geom::Scale(1.0, -1.0)).normalized(); // Shadow direction rotates with view.
             glUseProgram(shadow.id);
             geom_to_uniform({1.0, 1.0}, shadow.loc("subrect"));
             glUniform2fv(shadow.loc("wh"), 1, std::begin({(GLfloat)view.rect.width(), (GLfloat)view.rect.height()}));
             glUniform1f(shadow.loc("size"), 40.0 * std::pow(std::abs(view.affine.det()), 0.25));
             glUniform2fv(shadow.loc("dir"), 1, std::begin({(GLfloat)dir.x(), (GLfloat)dir.y()}));
-            glUniform4fv(shadow.loc("shadow_col"), 1, std::begin(premultiplied(rgba_to_array(border))));
+            glUniform4fv(shadow.loc("shadow_col"), 1, std::begin(premultiplied(rgba_to_array(shadow_color))));
             for (auto &rect : pi.pages) {
                 set_page_transform(rect, shadow);
                 glDrawArrays(GL_TRIANGLES, 0, 3);

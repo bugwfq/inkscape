@@ -154,8 +154,13 @@ void CanvasItemRect::_render(Inkscape::CanvasItemBuffer &buf) const
         std::rotate(std::begin(corners), &corners[closest_corner], std::end(corners));
         // transform snapped corners back to original coordinates to ensure that shadow doesn't leak inside the frame
         auto inverse_transform = aff.inverse();
-        Geom::Point original_corners[] = {corners[0] * inverse_transform, corners[2] * inverse_transform};
-        rect = Geom::Rect(original_corners[0], original_corners[1]);
+        if (!_shadow_inside) {
+            rect = pixel_aligned.expandedBy(total_thickness * 0.5) * inverse_transform;
+        } else if (_shift_infill) {
+            rect = pixel_aligned.shrunkBy(total_thickness * 0.5) * inverse_transform;
+        } else {
+            rect = pixel_aligned * inverse_transform;
+        }
     }
 
     buf.cr->save();
@@ -167,10 +172,6 @@ void CanvasItemRect::_render(Inkscape::CanvasItemBuffer &buf) const
 
     // Draw shadow first. Shadow extends under rectangle to reduce aliasing effects. Canvas draws page shadows in OpenGL mode.
     if (_shadow_width > 0 && !_dashed && !(_is_page && get_canvas()->get_opengl_enabled())) {
-        // There's only one UI knob to adjust border and shadow color, so instead of using border color
-        // transparency as is, it is boosted by this function, since shadow attenuates it.
-        auto const alpha = (std::exp(-3 * SP_RGBA32_A_F(_shadow_color)) - 1) / (std::exp(-3) - 1);
-
         // Flip shadow upside-down if y-axis is inverted.
         auto vflip = Geom::identity();
         if (!_context->yaxisdown()) {
@@ -179,7 +180,7 @@ void CanvasItemRect::_render(Inkscape::CanvasItemBuffer &buf) const
 
         buf.cr->save();
         buf.cr->transform(geom_to_cairo(vflip * aff));
-        ink_cairo_draw_drop_shadow(buf.cr, rect, get_shadow_size(), _shadow_color, alpha);
+        ink_cairo_draw_drop_shadow(buf.cr, rect, get_shadow_size(), _shadow_color, SP_RGBA32_A_F(_shadow_color));
         buf.cr->restore();
     }
 
@@ -295,14 +296,15 @@ void CanvasItemRect::set_inverted(bool inverted)
     });
 }
 
-void CanvasItemRect::set_shadow(uint32_t color, int width)
+void CanvasItemRect::set_shadow(uint32_t color, int width, bool inside)
 {
     defer([=, this] {
         if (_shadow_color == color && _shadow_width == width) return;
         _shadow_color = color;
         _shadow_width = width;
+        _shadow_inside = inside;
         request_redraw();
-        if (_is_page) get_canvas()->set_border(_shadow_width > 0 ? color : 0x0);
+        if (_is_page) get_canvas()->set_shadow(_shadow_width > 0 ? color : 0x0);
     });
 }
 
