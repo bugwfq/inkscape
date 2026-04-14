@@ -252,6 +252,7 @@ public:
     uint32_t desk   = 0xffffffff; // The background colour, with the alpha channel used to control checkerboard.
     uint32_t shadow = 0x00000000;
     uint32_t page   = 0xffffffff; // The page colour, also with alpha channel used to control checkerboard.
+    float shadow_width = 0;
 
     bool clip_to_page = false; // Whether to enable clip-to-page mode.
     PageInfo pi; // The list of page rectangles.
@@ -661,6 +662,7 @@ void CanvasPrivate::launch_redraw()
     });
 
     graphics->set_colours(page, desk, shadow);
+    graphics->set_shadow_size(shadow_width);
     graphics->set_background_in_stores(background_in_stores_required());
 
     q->_drawing->setClip(calc_page_clip());
@@ -1762,10 +1764,13 @@ void Canvas::set_desk(uint32_t rgba)
     queue_draw();
 }
 
-void Canvas::set_shadow(uint32_t rgba)
+void Canvas::set_shadow(uint32_t rgba, float size)
 {
-    if (d->shadow == rgba) return;
+    if (d->shadow == rgba) {
+        return;
+    }
     d->shadow = rgba;
+    d->shadow_width = size;
     if (get_realized() && get_opengl_enabled()) queue_draw();
 }
 

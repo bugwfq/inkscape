@@ -299,12 +299,16 @@ void CanvasItemRect::set_inverted(bool inverted)
 void CanvasItemRect::set_shadow(uint32_t color, int width, bool inside)
 {
     defer([=, this] {
-        if (_shadow_color == color && _shadow_width == width) return;
+        if (_shadow_color == color && _shadow_width == width) {
+            return;
+        }
         _shadow_color = color;
         _shadow_width = width;
         _shadow_inside = inside;
         request_redraw();
-        if (_is_page) get_canvas()->set_shadow(_shadow_width > 0 ? color : 0x0);
+        if (_is_page) {
+            get_canvas()->set_shadow(_shadow_width > 0 ? color : 0x0, _shadow_width);
+        }
     });
 }
 

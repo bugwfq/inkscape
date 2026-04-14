@@ -75,6 +75,7 @@ public:
     void set_outlines_enabled(bool) override;
     void set_background_in_stores(bool enabled) override { background_in_stores = enabled; }
     void set_colours(uint32_t p, uint32_t d, uint32_t b) override { page = p; desk = d; shadow_color = b; }
+    void set_shadow_size(float size) override { shadow_size = size; }
 
     void recreate_store(Geom::IntPoint const &dimensions) override;
     void shift_store(Fragment const &dest) override;
@@ -126,6 +127,7 @@ private:
     bool outlines_enabled = false;
     bool background_in_stores = false;
     uint32_t page{}, desk{}, shadow_color{};
+    float shadow_size = 0;
 };
 
 } // namespace Inkscape::UI::Widget
