@@ -10,14 +10,16 @@
 #ifndef PATH_OFFSET_H
 #define PATH_OFFSET_H
 
+// not sure if should include or forward-declare?
+#include "selection.h"
 class SPDesktop;
 
 // offset/inset of a curve
 // takes the fill-rule in consideration
 // offset amount is the stroke-width of the curve
-void sp_selected_path_offset (SPDesktop *desktop);
+void sp_selected_path_offset (Inkscape::Selection *selection);
 void sp_selected_path_offset_screen (SPDesktop *desktop, double pixels);
-void sp_selected_path_inset (SPDesktop *desktop);
+void sp_selected_path_inset (Inkscape::Selection *selection);
 void sp_selected_path_inset_screen (SPDesktop *desktop, double pixels);
 void sp_selected_path_create_offset (SPDesktop *desktop);
 void sp_selected_path_create_inset (SPDesktop *desktop);
