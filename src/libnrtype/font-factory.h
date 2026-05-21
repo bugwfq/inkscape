@@ -62,9 +62,6 @@ public:
     // Refresh pango font configuration
     void refreshConfig();
 
-    ///< The fontsize used as workaround for hinting.
-    static constexpr double fontSize = 512;
-
     /// Constructs a pango string for use with the fontStringMap (see below)
     Glib::ustring ConstructFontSpecification(PangoFontDescription *font);
     Glib::ustring ConstructFontSpecification(FontInstance *font);

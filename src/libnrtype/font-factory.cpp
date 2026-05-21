@@ -463,8 +463,7 @@ std::shared_ptr<FontInstance> FontFactory::FaceFromFontSpecification(char const 
 }
 
 std::unique_ptr<FontInstance> FontFactory::create_face(PangoFontDescription* descr) {
-    // Mandatory huge size (hinting workaround).
-    pango_font_description_set_size(descr, fontSize * PANGO_SCALE);
+    pango_font_description_set_size(descr, PANGO_SCALE);
 
     if (!sp_font_description_get_family(descr)) {
         return {};
@@ -477,7 +476,7 @@ std::unique_ptr<FontInstance> FontFactory::create_face(PangoFontDescription* des
 std::shared_ptr<FontInstance> FontFactory::Face(PangoFontDescription *descr, bool canFail)
 {
     // Mandatory huge size (hinting workaround).
-    pango_font_description_set_size(descr, fontSize * PANGO_SCALE);
+    pango_font_description_set_size(descr, PANGO_SCALE);
 
     // Check if already loaded.
     if (auto res = loaded.lookup(descr)) {

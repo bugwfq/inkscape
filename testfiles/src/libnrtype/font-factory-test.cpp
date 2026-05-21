@@ -32,12 +32,6 @@ protected:
     void TearDown() override {}
 };
 
-TEST_F(FontFactoryTest, getSingleton)
-{
-    auto &factory = FontFactory::get();
-    ASSERT_EQ(factory.fontSize, 512);
-}
-
 TEST_F(FontFactoryTest, GetUIFamilies)
 {
     std::vector<std::string> families;
