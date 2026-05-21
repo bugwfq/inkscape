@@ -118,7 +118,7 @@ public:
 
     // ----- Output functions -----
     /** Find out information about the file. */
-    virtual void save(Inkscape::Extension::Output * /*module*/, SPDocument * /*doc*/, gchar const * /*filename*/) {}
+    virtual void save(Inkscape::Extension::Output * /*module*/, SPDocument * /*doc*/, gchar const * /*filename*/);
     /**
      * Convert from PNG to raster format.
      * 

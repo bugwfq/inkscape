@@ -38,6 +38,24 @@ std::string sp_relative_path_from_path(std::string const &path, std::string cons
 char const *sp_extension_from_path(char const *path);
 
 /**
+ * Changes the extension of a filename.
+ *
+ * If the original filename already has this extension, the same path will be returned.
+ * If the original filename does not have any extension, the new extension will be appended.
+ *
+ * Examples when trying to swap in ".svg":
+ *   "hello.txt" -> "hello.svg"
+ *   "hello.svg" -> "hello.svg"
+ *   "hello" -> "hello.svg"
+ *
+ * @param path original filename or path.
+ * @param new_ext the new filename extension suffix (like ".svg")
+ *
+ * @return a new version of the filename or path with the target filename extension
+ */
+std::string sp_swap_file_extension(std::string const &path, std::string const &new_ext);
+
+/**
  * Convert a relative path name into absolute. If path is already absolute, does nothing except copying path to result.
  *
  * @param path relative path.

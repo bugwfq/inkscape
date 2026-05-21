@@ -234,7 +234,8 @@ add_unit_test(css-syntactic-decomposition-test TEST_SOURCE "css-syntactic-decomp
 if(NOT WIN32)
     # This test does not link on Windows
     add_unit_test(xslt-extension-test TEST_SOURCE "xslt-extension-test.cpp"
-                                          SOURCES "extension/implementation/xslt.cpp"
+                                          SOURCES "extension/implementation/implementation.cpp"
+                                                  "extension/implementation/xslt.cpp"
                                        EXTRA_LIBS LibXml2::LibXml2 PkgConfig::SIGC++ GLibmm::GLibmm 2Geom::2geom)
 endif()
 add_unit_test(mod360-test TEST_SOURCE "mod360-test.cpp"

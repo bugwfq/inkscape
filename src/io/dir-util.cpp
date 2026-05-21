@@ -64,6 +64,18 @@ char const *sp_extension_from_path(char const *const path)
 	return p;
 }
 
+std::string sp_swap_file_extension(std::string const &path, std::string const &new_ext)
+{
+    auto old_ext = sp_extension_from_path(path.c_str());
+    if (!old_ext) {
+        return path + new_ext;
+    } else if (new_ext == old_ext) {
+        return path;
+    } else {
+        auto old_ext_len = strlen(old_ext) + 1; // one extra for the period
+        return path.substr(0, path.length() - old_ext_len) + new_ext;
+    }
+}
 
 /* current == "./", parent == "../" */
 static char const dots[] = {'.', '.', G_DIR_SEPARATOR, '\0'};
