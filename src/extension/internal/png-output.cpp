@@ -21,6 +21,7 @@
 #include <giomm.h>
 
 #include "clear-n_.h"
+#include "helper/png-write.h"
 
 namespace Inkscape {
 namespace Extension {

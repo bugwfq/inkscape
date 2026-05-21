@@ -20,6 +20,7 @@
 #include "selection.h"
 #include "desktop.h"
 #include "document.h"
+#include "ui/interface.h"
 
 namespace Inkscape {
 namespace Extension {
@@ -33,6 +34,12 @@ std::unique_ptr<SPDocument> Implementation::new_from_template(Template *)
 std::unique_ptr<SPDocument> Implementation::open(Input *module, char const *filename, bool is_importing)
 {
     return {};
+}
+
+void Implementation::save(Inkscape::Extension::Output * /*module*/, SPDocument * /*doc*/, gchar const * /*filename*/)
+{
+    // Flag to user that the document wasn't actually saved, if the extension hasn't implemented save()
+    throw Inkscape::Extension::Output::save_failed();
 }
 
 Gtk::Widget *Implementation::prefs_effect(Inkscape::Extension::Effect *module, SPDesktop *desktop, sigc::signal<void ()> * changeSignal, ImplementationDocumentCache * /*docCache*/)
